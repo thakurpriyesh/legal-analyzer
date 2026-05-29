@@ -1,0 +1,1882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lex — Legal Document Analyzer</title>
+  <meta name="description" content="AI-powered legal document analyzer. Detect clauses, score risk, identify red flags, extract obligations and definitions — instantly." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #F5F3EE;
+      --surface: #FFFFFF;
+      --s2:      #EDEAE4;
+      --s3:      #E4E0D9;
+      --border:  #D9D4CC;
+      --border2: #C5C0B8;
+
+      --ink:   #1C1917;
+      --ink2:  #4A4540;
+      --muted: #9A938C;
+      --faint: #C8C3BB;
+
+      --red-c:  #991B1B; --red-bg:  #FEF2F2; --red-br:  #FECACA;
+      --red-h:  #B45309; --red-h-bg:#FFF7ED; --red-h-br:#FED7AA;
+      --red-m:  #A16207; --red-m-bg:#FEFCE8; --red-m-br:#FEF08A;
+      --red-l:  #065F46; --red-l-bg:#ECFDF5; --red-l-br:#A7F3D0;
+
+      --h-ex:  #064E3B;
+      --h-gd:  #1A6B50;
+      --h-fa:  #92400E;
+      --h-co:  #B45309;
+      --h-ri:  #991B1B;
+
+      --radius-sm: 4px;
+      --radius:    8px;
+      --radius-lg: 12px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Nav ── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(245,243,238,.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      height: 56px;
+      display: flex;
+      align-items: center;
+    }
+
+    .nav-wrap {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 0 28px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      width: 30px; height: 30px;
+      background: var(--ink);
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-size: 14px;
+    }
+
+    .brand-name {
+      font-family: 'Instrument Serif', serif;
+      font-size: 1.3rem;
+      color: var(--ink);
+      letter-spacing: -.3px;
+    }
+
+    .nav-status {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: .75rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .status-pip {
+      width: 6px; height: 6px;
+      background: #059669;
+      border-radius: 50%;
+    }
+
+    /* ── Page layout ── */
+    .page {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 28px 28px 80px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .page { grid-template-columns: 1fr; }
+    }
+
+    /* ── Input column ── */
+    .input-col {
+      position: sticky;
+      top: 76px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+
+    .panel-head {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-label {
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .panel-heading {
+      font-size: .95rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* Mode toggle */
+    .mode-toggle {
+      display: flex;
+      background: var(--s2);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      margin: 16px 20px 0;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: 7px 10px;
+      background: none;
+      border: none;
+      border-radius: calc(var(--radius-sm) - 1px);
+      font-family: 'Inter', sans-serif;
+      font-size: .78rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all .15s;
+    }
+
+    .mode-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+
+    .tab-panel { display: none; padding: 16px 20px 20px; }
+    .tab-panel.active { display: block; }
+
+    /* Upload zone */
+    .drop-zone {
+      border: 1.5px dashed var(--border2);
+      border-radius: var(--radius);
+      padding: 30px 20px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      transition: all .2s;
+      background: var(--s2);
+    }
+
+    .drop-zone:hover, .drop-zone.drag-active {
+      border-color: var(--ink);
+      background: var(--s3);
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .dz-icon {
+      width: 44px; height: 44px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      margin: 0 auto 12px;
+      font-size: 18px;
+    }
+
+    .drop-zone h3 { font-size: .88rem; font-weight: 600; margin-bottom: 4px; }
+    .drop-zone p  { font-size: .75rem; color: var(--muted); }
+
+    .file-chip {
+      display: none;
+      margin-top: 12px;
+      background: var(--ink);
+      color: white;
+      border-radius: var(--radius-sm);
+      padding: 6px 12px;
+      font-size: .75rem;
+      font-weight: 500;
+      align-items: center;
+      gap: 6px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .file-chip.show { display: inline-flex; }
+
+    /* Textarea */
+    textarea {
+      width: 100%;
+      height: 190px;
+      background: var(--s2);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--ink);
+      font-family: 'Inter', sans-serif;
+      font-size: .82rem;
+      padding: 12px 14px;
+      resize: none;
+      outline: none;
+      transition: border-color .15s;
+      line-height: 1.6;
+    }
+
+    textarea:focus { border-color: var(--ink); }
+    textarea::placeholder { color: var(--faint); }
+
+    /* Analyze button */
+    .btn-analyze {
+      width: 100%;
+      margin-top: 12px;
+      padding: 11px;
+      background: var(--ink);
+      color: white;
+      border: none;
+      border-radius: var(--radius);
+      font-family: 'Inter', sans-serif;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: opacity .15s, transform .1s;
+      letter-spacing: .1px;
+    }
+
+    .btn-analyze:hover:not(:disabled) { opacity: .85; }
+    .btn-analyze:active:not(:disabled) { transform: scale(.99); }
+    .btn-analyze:disabled { opacity: .35; cursor: not-allowed; }
+
+    /* Info row */
+    .panel-foot {
+      border-top: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .foot-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: .7rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* ── Right column ── */
+    .results-col { min-height: 500px; }
+
+    /* Loader */
+    .loader {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      padding: 80px 20px;
+      gap: 20px;
+    }
+
+    .loader.show { display: flex; }
+
+    .loader-ring {
+      width: 48px; height: 48px;
+      position: relative;
+    }
+
+    .loader-ring::before, .loader-ring::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+    }
+
+    .loader-ring::before { border: 2.5px solid var(--s3); }
+    .loader-ring::after  {
+      border: 2.5px solid transparent;
+      border-top-color: var(--ink);
+      animation: spin .65s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loader-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .l-step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: .78rem;
+      color: var(--faint);
+      transition: color .3s;
+    }
+
+    .l-step-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .l-step.active { color: var(--ink); }
+    .l-step.done   { color: #059669; }
+
+    /* Error */
+    .err-bar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--red-br);
+      border-left: 3px solid var(--red-c);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: .82rem;
+      color: var(--red-c);
+      font-weight: 500;
+    }
+
+    .err-bar.show { display: flex; }
+
+    /* Placeholder */
+    .placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 72px 24px;
+      gap: 14px;
+    }
+
+    .ph-icon {
+      width: 64px; height: 64px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+    }
+
+    .placeholder h3 {
+      font-family: 'Instrument Serif', serif;
+      font-size: 1.4rem;
+      color: var(--ink);
+    }
+
+    .placeholder p { font-size: .82rem; color: var(--muted); max-width: 300px; }
+
+    .ph-features {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+      width: 100%;
+      max-width: 280px;
+    }
+
+    .ph-feat {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: .76rem;
+      color: var(--muted);
+    }
+
+    .ph-feat::before {
+      content: '→';
+      font-size: .68rem;
+      color: var(--faint);
+    }
+
+    /* ── Results ── */
+    #results { display: none; }
+    #results.show { display: block; }
+
+    /* Results top bar */
+    .results-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .results-bar-left { flex: 1; }
+
+    .doc-type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--ink);
+      color: white;
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .results-title {
+      font-family: 'Instrument Serif', serif;
+      font-size: 1.6rem;
+      color: var(--ink);
+      letter-spacing: -.3px;
+    }
+
+    .results-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Health score ring */
+    .health-ring-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .health-ring {
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      background: conic-gradient(var(--hc, #1C1917) calc(var(--hp, 0) * 1%), var(--s3) 0);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .health-ring::after {
+      content: '';
+      position: absolute;
+      width: 54px; height: 54px;
+      background: var(--surface);
+      border-radius: 50%;
+    }
+
+    .health-num {
+      font-size: 1.05rem;
+      font-weight: 700;
+      position: relative;
+      z-index: 1;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .health-label-text {
+      font-size: .65rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .btn-reset {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink2);
+      font-family: 'Inter', sans-serif;
+      font-size: .75rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: border-color .15s;
+    }
+
+    .btn-reset:hover { border-color: var(--ink); }
+
+    /* Summary card */
+    .summary-card {
+      background: var(--ink);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .summary-card::before {
+      content: '';
+      position: absolute;
+      top: -30px; right: -30px;
+      width: 120px; height: 120px;
+      background: radial-gradient(circle, rgba(255,255,255,.06), transparent 70%);
+      pointer-events: none;
+    }
+
+    .sc-label {
+      font-size: .62rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.4);
+      margin-bottom: 10px;
+    }
+
+    .sc-text {
+      font-size: .88rem;
+      line-height: 1.75;
+      color: rgba(255,255,255,.85);
+    }
+
+    .sc-text strong { color: white; }
+
+    /* Stats row */
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-family: 'Instrument Serif', serif;
+      font-size: 2rem;
+      line-height: 1;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .stat-key {
+      font-size: .65rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Result tab bar */
+    .r-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      gap: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .r-tabs::-webkit-scrollbar { display: none; }
+
+    .r-tab {
+      padding: 10px 16px;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      font-family: 'Inter', sans-serif;
+      font-size: .78rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .r-tab.active {
+      color: var(--ink);
+      border-bottom-color: var(--ink);
+      font-weight: 600;
+    }
+
+    .r-tab:hover:not(.active) { color: var(--ink2); }
+
+    .tab-badge {
+      background: var(--s3);
+      color: var(--ink2);
+      border-radius: 10px;
+      padding: 1px 7px;
+      font-size: .65rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .r-tab.active .tab-badge {
+      background: var(--ink);
+      color: white;
+    }
+
+    .r-panel { display: none; }
+    .r-panel.active { display: block; }
+
+    /* ── Shared card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 10px;
+    }
+
+    .card-head {
+      font-size: .65rem;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ch-pip {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+
+    @media (max-width: 700px) {
+      .two-col, .stats-strip { grid-template-columns: 1fr; }
+    }
+
+    /* ── Overview tab ── */
+    .parties-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 2px;
+    }
+
+    .party-chip {
+      background: var(--s2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 12px;
+      font-size: .78rem;
+      font-weight: 500;
+      color: var(--ink2);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .party-chip::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .info-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: .82rem;
+    }
+
+    .info-row:last-child { border-bottom: none; }
+
+    .ir-label {
+      font-size: .68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: var(--muted);
+      width: 110px;
+      flex-shrink: 0;
+    }
+
+    .ir-val { color: var(--ink2); flex: 1; }
+
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* ── Clauses tab ── */
+    .clause-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .clause-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color .15s;
+    }
+
+    .clause-card:hover { border-color: var(--ink); }
+
+    .cc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+    }
+
+    .cc-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cc-glyph {
+      width: 26px; height: 26px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--s2);
+      display: grid;
+      place-items: center;
+      font-size: .82rem;
+      flex-shrink: 0;
+    }
+
+    .cc-name { font-size: .84rem; font-weight: 600; }
+
+    .cc-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cc-count {
+      background: var(--s2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px 9px;
+      font-size: .68rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--ink2);
+    }
+
+    .cc-chevron {
+      font-size: .65rem;
+      color: var(--faint);
+      transition: transform .2s;
+    }
+
+    .clause-card.open .cc-chevron { transform: rotate(180deg); }
+
+    .cc-snippet {
+      display: none;
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      font-size: .78rem;
+      color: var(--muted);
+      line-height: 1.65;
+      font-style: italic;
+      background: var(--s2);
+    }
+
+    .clause-card.open .cc-snippet { display: block; }
+
+    /* ── Risk & Flags tab ── */
+    .risk-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .risk-level-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: .78rem;
+      font-weight: 700;
+    }
+
+    .rlp-High    { background: var(--red-bg);   color: var(--red-c);  border: 1px solid var(--red-br);   }
+    .rlp-Medium  { background: var(--red-m-bg); color: var(--red-m);  border: 1px solid var(--red-m-br); }
+    .rlp-Low     { background: var(--red-l-bg); color: var(--red-l);  border: 1px solid var(--red-l-br); }
+
+    .risk-score-block {
+      text-align: right;
+    }
+
+    .rsb-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .rsb-lbl { font-size: .65rem; color: var(--muted); }
+
+    .risk-bar-track {
+      height: 5px;
+      background: var(--s3);
+      border-radius: 20px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .risk-bar-fill {
+      height: 100%;
+      border-radius: 20px;
+      transition: width .7s ease;
+    }
+
+    .rbf-High   { background: var(--red-c); }
+    .rbf-Medium { background: var(--red-m); }
+    .rbf-Low    { background: var(--red-l); }
+
+    /* Risk term tags */
+    .tag-group { margin-bottom: 10px; }
+
+    .tg-label {
+      font-size: .62rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .tag-row { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    .tag {
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: .72rem;
+      font-weight: 500;
+      border: 1px solid;
+    }
+
+    .tag-h { background: var(--red-bg);   color: var(--red-c);  border-color: var(--red-br);   }
+    .tag-m { background: var(--red-m-bg); color: var(--red-m);  border-color: var(--red-m-br); }
+    .tag-l { background: var(--red-l-bg); color: var(--red-l);  border-color: var(--red-l-br); }
+    .tag-n { background: var(--s2);       color: var(--ink2);   border-color: var(--border);   }
+
+    /* Red flag cards */
+    .flag-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .flag-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      border-left-width: 3px;
+      padding: 12px 14px;
+    }
+
+    .fc-critical { border-left-color: var(--red-c); }
+    .fc-high     { border-left-color: var(--red-h); }
+    .fc-medium   { border-left-color: var(--red-m); }
+    .fc-low      { border-left-color: #6B7280; }
+
+    .fc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .fc-label { font-size: .82rem; font-weight: 600; color: var(--ink); }
+
+    .fc-sev {
+      font-size: .62rem;
+      font-weight: 700;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 3px;
+    }
+
+    .fcs-critical { background: var(--red-bg);   color: var(--red-c);  }
+    .fcs-high     { background: var(--red-h-bg); color: var(--red-h);  }
+    .fcs-medium   { background: var(--red-m-bg); color: var(--red-m);  }
+    .fcs-low      { background: var(--s2);       color: var(--muted);  }
+
+    .fc-excerpt {
+      font-size: .76rem;
+      color: var(--muted);
+      line-height: 1.6;
+      font-style: italic;
+      border-left: 2px solid var(--border);
+      padding-left: 10px;
+    }
+
+    /* ── Obligations tab ── */
+    .obl-section-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .osh-dot {
+      width: 8px; height: 8px;
+      border-radius: 2px;
+      background: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .osh-title {
+      font-size: .78rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .osh-count {
+      font-size: .68rem;
+      color: var(--muted);
+    }
+
+    .obl-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .obl-item {
+      padding: 9px 12px;
+      font-size: .78rem;
+      color: var(--ink2);
+      line-height: 1.6;
+      border-radius: var(--radius-sm);
+      background: var(--s2);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all .15s;
+      position: relative;
+    }
+
+    .obl-item:hover {
+      background: var(--surface);
+      border-color: var(--border);
+    }
+
+    .obl-item.expanded { background: var(--surface); border-color: var(--border); }
+
+    .obl-preview {
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .obl-full { display: none; }
+    .obl-item.expanded .obl-preview { display: none; }
+    .obl-item.expanded .obl-full { display: block; }
+
+    .obl-toggle {
+      font-size: .68rem;
+      color: var(--muted);
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    /* ── Entities tab ── */
+    .ent-group { margin-bottom: 14px; }
+
+    .ent-group:last-child { margin-bottom: 0; }
+
+    .eg-head {
+      font-size: .62rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .kv-list { display: flex; flex-direction: column; gap: 4px; }
+
+    .kv-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .76rem;
+      color: var(--ink2);
+      background: var(--s2);
+      border-radius: var(--radius-sm);
+      padding: 7px 12px;
+    }
+
+    .kv-pip {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--ink);
+      flex-shrink: 0;
+    }
+
+    /* ── Definitions tab ── */
+    .def-table { display: flex; flex-direction: column; }
+
+    .def-row {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      align-items: baseline;
+    }
+
+    .def-row:last-child { border-bottom: none; }
+
+    .def-term {
+      font-size: .78rem;
+      font-weight: 700;
+      color: var(--ink);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .def-meaning {
+      font-size: .78rem;
+      color: var(--ink2);
+      line-height: 1.6;
+    }
+
+    .notice-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--s2);
+      border-radius: var(--radius-sm);
+      margin-bottom: 6px;
+    }
+
+    .ni-period {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .75rem;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 2px 7px;
+    }
+
+    .ni-context {
+      font-size: .75rem;
+      color: var(--muted);
+      line-height: 1.55;
+      font-style: italic;
+    }
+
+    /* Empty state */
+    .empty-state {
+      font-size: .78rem;
+      color: var(--faint);
+      font-style: italic;
+      padding: 6px 0;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 20px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Nav ── -->
+<nav>
+  <div class="nav-wrap">
+    <a class="brand" href="#">
+      <div class="brand-mark">⚖</div>
+      <span class="brand-name">Lex</span>
+    </a>
+    <div class="nav-status">
+      <div class="status-pip"></div>
+      NLP Engine Active
+    </div>
+  </div>
+</nav>
+
+<!-- ── Page ── -->
+<div class="page">
+
+  <!-- LEFT: Input -->
+  <aside class="input-col">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-label">Document Input</div>
+        <div class="panel-heading">Upload or paste your contract</div>
+      </div>
+
+      <div class="mode-toggle">
+        <button class="mode-btn active" data-tab="upload" id="mode-upload">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+          Upload PDF
+        </button>
+        <button class="mode-btn" data-tab="paste" id="mode-paste">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Paste Text
+        </button>
+      </div>
+
+      <!-- Upload -->
+      <div class="tab-panel active" id="tab-upload">
+        <div class="drop-zone" id="dropzone">
+          <input type="file" id="file-input" accept=".pdf" />
+          <div class="dz-icon">📄</div>
+          <h3>Drop PDF here</h3>
+          <p>or click to browse &nbsp;·&nbsp; PDF only</p>
+          <div class="file-chip" id="file-chip">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+            <span id="file-name-label"></span>
+          </div>
+        </div>
+        <button class="btn-analyze" id="btn-upload" disabled>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Analyze Document
+        </button>
+      </div>
+
+      <!-- Paste -->
+      <div class="tab-panel" id="tab-paste">
+        <textarea id="text-input" placeholder="Paste contract or legal document text here…"></textarea>
+        <button class="btn-analyze" id="btn-text">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Analyze Text
+        </button>
+      </div>
+
+      <div class="panel-foot">
+        <span class="foot-chip">🔒 Private &amp; local</span>
+        <span class="foot-chip">⚡ Under 10 seconds</span>
+        <span class="foot-chip">📊 NLP powered</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT: Results -->
+  <main class="results-col">
+
+    <!-- Error -->
+    <div class="err-bar" id="err-bar">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="err-msg"></span>
+    </div>
+
+    <!-- Loader -->
+    <div class="loader" id="loader">
+      <div class="loader-ring"></div>
+      <div class="loader-steps">
+        <div class="l-step" id="ls-1"><div class="l-step-dot"></div>Extracting text</div>
+        <div class="l-step" id="ls-2"><div class="l-step-dot"></div>Running NLP pipeline</div>
+        <div class="l-step" id="ls-3"><div class="l-step-dot"></div>Detecting clauses &amp; parties</div>
+        <div class="l-step" id="ls-4"><div class="l-step-dot"></div>Scoring risk &amp; red flags</div>
+        <div class="l-step" id="ls-5"><div class="l-step-dot"></div>Building full report</div>
+      </div>
+    </div>
+
+    <!-- Placeholder -->
+    <div class="placeholder" id="placeholder">
+      <div class="ph-icon">⚖️</div>
+      <h3>Ready to analyze</h3>
+      <p>Upload a PDF or paste contract text to receive a comprehensive legal report.</p>
+      <div class="ph-features">
+        <div class="ph-feat">Document type classification</div>
+        <div class="ph-feat">18+ clause types detected</div>
+        <div class="ph-feat">Risk scoring &amp; red flags</div>
+        <div class="ph-feat">Obligations &amp; rights extraction</div>
+        <div class="ph-feat">Defined terms &amp; parties</div>
+        <div class="ph-feat">Jurisdiction &amp; notice periods</div>
+        <div class="ph-feat">Document health score</div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="results">
+
+      <!-- Top bar -->
+      <div class="results-bar">
+        <div class="results-bar-left">
+          <div class="doc-type-badge" id="r-doc-type-badge">—</div>
+          <div class="results-title">Analysis Report</div>
+        </div>
+        <div class="results-bar-right">
+          <div class="health-ring-wrap">
+            <div class="health-ring" id="r-health-ring">
+              <span class="health-num" id="r-health-num">—</span>
+            </div>
+            <div class="health-label-text" id="r-health-label">—</div>
+          </div>
+          <button class="btn-reset" id="btn-reset">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.77"/></svg>
+            New
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary -->
+      <div class="summary-card">
+        <div class="sc-label">Executive Summary</div>
+        <p class="sc-text" id="r-summary"></p>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div class="stat-val" id="r-words">—</div>
+          <div class="stat-key">Words</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="r-sentences">—</div>
+          <div class="stat-key">Sentences</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="r-reading">—</div>
+          <div class="stat-key">Min Read</div>
+        </div>
+      </div>
+
+      <!-- Result tabs -->
+      <div class="r-tabs">
+        <button class="r-tab active" data-rtab="overview">Overview</button>
+        <button class="r-tab" data-rtab="clauses">Clauses <span class="tab-badge" id="tc-clauses">0</span></button>
+        <button class="r-tab" data-rtab="risk">Risk &amp; Flags <span class="tab-badge" id="tc-flags">0</span></button>
+        <button class="r-tab" data-rtab="obligations">Obligations &amp; Rights</button>
+        <button class="r-tab" data-rtab="entities">Entities &amp; Dates</button>
+        <button class="r-tab" data-rtab="definitions">Definitions <span class="tab-badge" id="tc-defs">0</span></button>
+      </div>
+
+      <!-- ── Tab: Overview ── -->
+      <div class="r-panel active" id="rtab-overview">
+
+        <div class="two-col">
+          <!-- Parties -->
+          <div class="card">
+            <div class="card-head"><div class="ch-pip"></div>Contracting Parties</div>
+            <div class="parties-row" id="r-parties"></div>
+          </div>
+          <!-- Jurisdiction -->
+          <div class="card">
+            <div class="card-head"><div class="ch-pip"></div>Governing Law</div>
+            <div id="r-juris-block"></div>
+          </div>
+        </div>
+
+        <!-- Notice periods -->
+        <div class="card" id="r-notices-card">
+          <div class="card-head"><div class="ch-pip"></div>Notice Requirements</div>
+          <div id="r-notices"></div>
+        </div>
+
+      </div>
+
+      <!-- ── Tab: Clauses ── -->
+      <div class="r-panel" id="rtab-clauses">
+        <div class="clause-grid" id="r-clauses"></div>
+      </div>
+
+      <!-- ── Tab: Risk & Flags ── -->
+      <div class="r-panel" id="rtab-risk">
+
+        <div class="card">
+          <div class="risk-header">
+            <div>
+              <div class="card-head" style="margin-bottom:8px"><div class="ch-pip" style="background:var(--red-c)"></div>Risk Level</div>
+              <div class="risk-level-pill" id="r-risk-pill"></div>
+            </div>
+            <div class="risk-score-block">
+              <div class="rsb-val" id="r-risk-score">—</div>
+              <div class="rsb-lbl">Risk Score</div>
+            </div>
+          </div>
+          <div class="risk-bar-track">
+            <div class="risk-bar-fill" id="r-risk-bar" style="width:0%"></div>
+          </div>
+          <div id="r-risk-tags"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div class="ch-pip" style="background:var(--red-c)"></div>Red Flags</div>
+          <div class="flag-list" id="r-flags"></div>
+        </div>
+
+      </div>
+
+      <!-- ── Tab: Obligations & Rights ── -->
+      <div class="r-panel" id="rtab-obligations">
+        <div class="two-col">
+
+          <div class="card">
+            <div class="obl-section-head">
+              <div class="osh-dot"></div>
+              <span class="osh-title">Obligations</span>
+              <span class="osh-count" id="r-obl-count"></span>
+            </div>
+            <div class="obl-list" id="r-obligations"></div>
+          </div>
+
+          <div class="card">
+            <div class="obl-section-head">
+              <div class="osh-dot" style="background:var(--muted)"></div>
+              <span class="osh-title">Rights &amp; Permissions</span>
+              <span class="osh-count" id="r-rights-count"></span>
+            </div>
+            <div class="obl-list" id="r-rights"></div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ── Tab: Entities & Dates ── -->
+      <div class="r-panel" id="rtab-entities">
+        <div class="two-col">
+
+          <div class="card">
+            <div class="card-head"><div class="ch-pip"></div>Named Entities</div>
+            <div id="r-entities"></div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-head"><div class="ch-pip"></div>Key Dates</div>
+              <div class="kv-list" id="r-dates"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><div class="ch-pip"></div>Amounts &amp; Durations</div>
+              <div class="kv-list" id="r-amounts"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ── Tab: Definitions ── -->
+      <div class="r-panel" id="rtab-definitions">
+
+        <div class="card">
+          <div class="card-head"><div class="ch-pip"></div>Defined Terms</div>
+          <div class="def-table" id="r-definitions"></div>
+        </div>
+
+      </div>
+
+    </div><!-- /results -->
+  </main>
+</div><!-- /page -->
+
+<script>
+  class LexApp {
+    static ENDPOINT = 'http://localhost:8000';
+    static STEP_DELAYS = [0, 700, 1400, 2100, 2900];
+
+    static CLAUSE_GLYPHS = {
+      'Termination':                   '🔚',
+      'Confidentiality / NDA':         '🔒',
+      'Liability':                     '⚖️',
+      'Limitation of Liability':       '🛡',
+      'Payment / Compensation':        '💳',
+      'Intellectual Property':         '💡',
+      'Dispute Resolution':            '🏛',
+      'Non-Compete / Non-Solicitation':'🚫',
+      'Force Majeure':                 '🌪',
+      'Renewal & Term':                '♻️',
+      'Warranties & Representations':  '✅',
+      'Data Protection & Privacy':     '🔐',
+      'Assignment & Transfer':         '↔️',
+      'Governing Law & Jurisdiction':  '⚖️',
+      'Indemnification':               '🛡',
+      'Confidentiality Period':        '⏳',
+      'Entire Agreement / Severability':'📋',
+      'Notices':                       '📬',
+    };
+
+    static ENTITY_LABELS = {
+      persons:       'People',
+      organizations: 'Organizations',
+      locations:     'Locations',
+      dates_ner:     'Dates (NER)',
+    };
+
+    static HEALTH_COLORS = {
+      Excellent: '#064E3B',
+      Good:      '#1A6B50',
+      Fair:      '#92400E',
+      Concerning:'#B45309',
+      'High Risk':'#991B1B',
+    };
+
+    // ── Boot ──────────────────────────────────────────────────────────────────
+
+    constructor() {
+      this._file     = null;
+      this._handles  = [];
+      this._el       = new Proxy({}, { get: (_, id) => document.getElementById(id) });
+      this._init();
+    }
+
+    _init() {
+      this._wireModes();
+      this._wireDrop();
+      this._wireButtons();
+      this._wireResultTabs();
+      this._el['placeholder'].style.display = 'flex';
+    }
+
+    // ── Mode switcher ─────────────────────────────────────────────────────────
+
+    _wireModes() {
+      document.querySelectorAll('.mode-btn').forEach(btn =>
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.mode-btn, .tab-panel').forEach(el => el.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        })
+      );
+    }
+
+    // ── File drag/drop ────────────────────────────────────────────────────────
+
+    _wireDrop() {
+      const zone = this._el['dropzone'];
+      ['dragover','dragenter'].forEach(e =>
+        zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('drag-active'); })
+      );
+      ['dragleave','drop'].forEach(e =>
+        zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('drag-active'); })
+      );
+      zone.addEventListener('drop', ev => {
+        const f = ev.dataTransfer.files[0];
+        if (f?.name.endsWith('.pdf')) this._pickFile(f);
+      });
+      this._el['file-input'].addEventListener('change', () => {
+        const f = this._el['file-input'].files[0];
+        if (f) this._pickFile(f);
+      });
+    }
+
+    _pickFile(f) {
+      this._file = f;
+      this._el['file-name-label'].textContent = f.name;
+      this._el['file-chip'].classList.add('show');
+      this._el['btn-upload'].disabled = false;
+    }
+
+    // ── Action buttons ────────────────────────────────────────────────────────
+
+    _wireButtons() {
+      this._el['btn-upload'].addEventListener('click', () => this._runPdf());
+      this._el['btn-text'].addEventListener('click',   () => this._runText());
+      this._el['btn-reset'].addEventListener('click',  () => this._reset());
+    }
+
+    async _runPdf() {
+      if (!this._file) return;
+      const fd = new FormData();
+      fd.append('file', this._file);
+      await this._dispatch(() => fetch(`${LexApp.ENDPOINT}/analyze/pdf`, { method: 'POST', body: fd }));
+    }
+
+    async _runText() {
+      const raw = this._el['text-input'].value.trim();
+      if (!raw) return this._error('Please paste some text first.');
+      await this._dispatch(() => fetch(`${LexApp.ENDPOINT}/analyze/text`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: raw }),
+      }));
+    }
+
+    // ── Result tabs ───────────────────────────────────────────────────────────
+
+    _wireResultTabs() {
+      document.querySelectorAll('.r-tab').forEach(btn =>
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.r-tab').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.r-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('rtab-' + btn.dataset.rtab).classList.add('active');
+        })
+      );
+    }
+
+    _activateTab(name) {
+      document.querySelectorAll('.r-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.rtab === name);
+      });
+      document.querySelectorAll('.r-panel').forEach(p => {
+        p.classList.toggle('active', p.id === 'rtab-' + name);
+      });
+    }
+
+    // ── Network ───────────────────────────────────────────────────────────────
+
+    async _dispatch(fn) {
+      this._toggleLoader(true);
+      this._clearError();
+      this._el['results'].classList.remove('show');
+      this._el['placeholder'].style.display = 'none';
+
+      try {
+        const res  = await fn();
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail ?? 'Analysis failed.');
+        this._paint(data);
+      } catch (err) {
+        this._error(err.message);
+        this._el['placeholder'].style.display = 'flex';
+      } finally {
+        this._toggleLoader(false);
+      }
+    }
+
+    // ── Loader ────────────────────────────────────────────────────────────────
+
+    _toggleLoader(on) {
+      this._el['loader'].classList.toggle('show', on);
+      this._handles.forEach(clearTimeout);
+      this._handles = [];
+      for (let i = 1; i <= 5; i++) document.getElementById(`ls-${i}`).className = 'l-step';
+      if (!on) return;
+      LexApp.STEP_DELAYS.forEach((delay, idx) => {
+        this._handles.push(setTimeout(() => {
+          document.getElementById(`ls-${idx + 1}`).classList.add('active');
+          if (idx > 0) document.getElementById(`ls-${idx}`).classList.replace('active', 'done');
+        }, delay));
+      });
+    }
+
+    // ── Error / reset ─────────────────────────────────────────────────────────
+
+    _error(msg) {
+      this._el['err-msg'].textContent = msg;
+      this._el['err-bar'].classList.add('show');
+    }
+
+    _clearError() { this._el['err-bar'].classList.remove('show'); }
+
+    _reset() {
+      this._el['results'].classList.remove('show');
+      this._clearError();
+      this._el['placeholder'].style.display = 'flex';
+      this._activateTab('overview');
+    }
+
+    // ── Main paint ────────────────────────────────────────────────────────────
+
+    _paint(d) {
+      this._paintHeader(d);
+      this._paintSummary(d.summary);
+      this._paintStats(d.key_info);
+      this._paintTabBadges(d);
+      this._paintOverview(d);
+      this._paintClauses(d.clauses);
+      this._paintRisk(d.risk, d.red_flags);
+      this._paintObligations(d.obligations, d.rights);
+      this._paintEntities(d.entities, d.key_info);
+      this._paintDefinitions(d.definitions, d.notice_periods);
+
+      this._activateTab('overview');
+      this._el['results'].classList.add('show');
+      this._el['results'].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ── Header (doc type + health) ────────────────────────────────────────────
+
+    _paintHeader(d) {
+      this._el['r-doc-type-badge'].textContent = d.document_type;
+
+      const score = d.health_score;
+      const color = LexApp.HEALTH_COLORS[d.health_label] ?? '#1C1917';
+
+      this._el['r-health-num'].textContent   = score;
+      this._el['r-health-label'].textContent = d.health_label;
+
+      const ring = this._el['r-health-ring'];
+      ring.style.setProperty('--hp', score);
+      ring.style.setProperty('--hc', color);
+    }
+
+    _paintSummary(text) {
+      this._el['r-summary'].innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    }
+
+    _paintStats({ word_count, sentence_count, reading_minutes }) {
+      this._el['r-words'].textContent     = word_count.toLocaleString();
+      this._el['r-sentences'].textContent = sentence_count.toLocaleString();
+      this._el['r-reading'].textContent   = reading_minutes;
+    }
+
+    _paintTabBadges(d) {
+      this._el['tc-clauses'].textContent = d.clauses.length;
+      this._el['tc-flags'].textContent   = d.red_flags.length;
+      this._el['tc-defs'].textContent    = d.definitions.length;
+    }
+
+    // ── Overview tab ──────────────────────────────────────────────────────────
+
+    _paintOverview(d) {
+      // Parties
+      const partiesEl = this._el['r-parties'];
+      partiesEl.innerHTML = d.parties.length
+        ? d.parties.map(p => `<div class="party-chip">${this._esc(p)}</div>`).join('')
+        : '<span class="empty-state">No parties identified</span>';
+
+      // Jurisdiction
+      const jurisEl = this._el['r-juris-block'];
+      jurisEl.innerHTML = d.jurisdiction
+        ? `<div class="info-row"><span class="ir-val">${this._esc(d.jurisdiction)}</span></div>`
+        : '<span class="empty-state">Not specified</span>';
+
+      // Notice periods
+      const noticesEl = this._el['r-notices'];
+      if (d.notice_periods.length) {
+        noticesEl.innerHTML = d.notice_periods.map(n => `
+          <div class="notice-item">
+            <span class="ni-period">${this._esc(n.period)}</span>
+            <span class="ni-context">${this._esc(n.context)}</span>
+          </div>`).join('');
+      } else {
+        noticesEl.innerHTML = '<span class="empty-state">No notice requirements found</span>';
+      }
+    }
+
+    // ── Clauses tab ───────────────────────────────────────────────────────────
+
+    _paintClauses(clauses) {
+      const el = this._el['r-clauses'];
+      if (!clauses.length) {
+        el.innerHTML = '<p class="empty-state">No recognizable clauses detected.</p>';
+        return;
+      }
+      el.innerHTML = '';
+      clauses.forEach(({ clause, snippet, mentions }) => {
+        const glyph = LexApp.CLAUSE_GLYPHS[clause] ?? '📌';
+        const card  = document.createElement('div');
+        card.className = 'clause-card';
+        card.innerHTML =
+          `<div class="cc-head">` +
+            `<div class="cc-left">` +
+              `<div class="cc-glyph">${glyph}</div>` +
+              `<span class="cc-name">${this._esc(clause)}</span>` +
+            `</div>` +
+            `<div class="cc-right">` +
+              `<span class="cc-count">${mentions}×</span>` +
+              (snippet ? '<span class="cc-chevron">▾</span>' : '') +
+            `</div>` +
+          `</div>` +
+          (snippet ? `<div class="cc-snippet">"${this._esc(snippet)}"</div>` : '');
+        if (snippet) card.addEventListener('click', () => card.classList.toggle('open'));
+        el.appendChild(card);
+      });
+    }
+
+    // ── Risk & Flags tab ──────────────────────────────────────────────────────
+
+    _paintRisk(risk, flags) {
+      // Pill
+      const pill = this._el['r-risk-pill'];
+      pill.className   = `risk-level-pill rlp-${risk.overall}`;
+      pill.textContent = `${risk.overall} Risk`;
+      this._el['r-risk-score'].textContent = risk.score;
+
+      // Bar
+      const bar = this._el['r-risk-bar'];
+      bar.className = `risk-bar-fill rbf-${risk.overall}`;
+      requestAnimationFrame(() =>
+        setTimeout(() => { bar.style.width = Math.min(100, Math.round(risk.score / 15 * 100)) + '%'; }, 60)
+      );
+
+      // Terms
+      const tagsEl = this._el['r-risk-tags'];
+      tagsEl.innerHTML = '';
+      [['high','tag-h'],['medium','tag-m'],['low','tag-l']].forEach(([tier, cls]) => {
+        const terms = risk.details[tier];
+        if (!terms.length) return;
+        const div = document.createElement('div');
+        div.className = 'tag-group';
+        div.innerHTML =
+          `<div class="tg-label">${tier} risk terms</div>` +
+          `<div class="tag-row">${terms.map(t => `<span class="tag ${cls}">${this._esc(t)}</span>`).join('')}</div>`;
+        tagsEl.appendChild(div);
+      });
+
+      // Red flags
+      const flagsEl = this._el['r-flags'];
+      if (!flags.length) {
+        flagsEl.innerHTML = '<p class="empty-state">No red flags detected.</p>';
+        return;
+      }
+      flagsEl.innerHTML = flags.map(f => `
+        <div class="flag-card fc-${f.severity}">
+          <div class="fc-top">
+            <span class="fc-label">${this._esc(f.label)}</span>
+            <span class="fc-sev fcs-${f.severity}">${f.severity.toUpperCase()}</span>
+          </div>
+          ${f.excerpt ? `<div class="fc-excerpt">"${this._esc(f.excerpt)}"</div>` : ''}
+        </div>`).join('');
+    }
+
+    // ── Obligations & Rights tab ──────────────────────────────────────────────
+
+    _paintObligations(obligations, rights) {
+      this._el['r-obl-count'].textContent   = `(${obligations.length})`;
+      this._el['r-rights-count'].textContent = `(${rights.length})`;
+
+      this._renderOblList(this._el['r-obligations'], obligations, 'No obligation clauses found.');
+      this._renderOblList(this._el['r-rights'],      rights,      'No rights clauses found.');
+    }
+
+    _renderOblList(container, items, emptyMsg) {
+      if (!items.length) {
+        container.innerHTML = `<p class="empty-state">${emptyMsg}</p>`;
+        return;
+      }
+      container.innerHTML = '';
+      items.forEach(text => {
+        const preview = text.length > 130 ? text.slice(0, 130) + '…' : text;
+        const hasMore = text.length > 130;
+        const item = document.createElement('div');
+        item.className = 'obl-item';
+        item.innerHTML =
+          `<div class="obl-preview">${this._esc(preview)}</div>` +
+          (hasMore ? `<div class="obl-full">${this._esc(text)}</div><div class="obl-toggle">Show less</div>` : '');
+        if (hasMore) {
+          item.addEventListener('click', () => {
+            item.classList.toggle('expanded');
+            const tog = item.querySelector('.obl-toggle');
+            if (tog) tog.textContent = item.classList.contains('expanded') ? 'Show less' : 'Show more';
+          });
+          item.querySelector('.obl-preview').insertAdjacentHTML('beforeend',
+            '<span class="obl-toggle"> Show more</span>');
+        }
+        container.appendChild(item);
+      });
+    }
+
+    // ── Entities & Dates tab ──────────────────────────────────────────────────
+
+    _paintEntities(entities, key_info) {
+      const entEl = this._el['r-entities'];
+      entEl.innerHTML = '';
+      Object.entries(LexApp.ENTITY_LABELS).forEach(([key, heading]) => {
+        const items = entities[key] ?? [];
+        const grp = document.createElement('div');
+        grp.className = 'ent-group';
+        grp.innerHTML =
+          `<div class="eg-head">${heading}</div>` +
+          `<div class="tag-row">${
+            items.length
+              ? items.map(v => `<span class="tag tag-n">${this._esc(v)}</span>`).join('')
+              : '<span class="empty-state">None found</span>'
+          }</div>`;
+        entEl.appendChild(grp);
+      });
+
+      // Dates
+      const datesEl = this._el['r-dates'];
+      datesEl.innerHTML = key_info.dates.length
+        ? key_info.dates.map(v => `<div class="kv-item"><div class="kv-pip"></div>${this._esc(v)}</div>`).join('')
+        : '<span class="empty-state">No dates found</span>';
+
+      // Amounts + durations
+      const amtsEl = this._el['r-amounts'];
+      const merged = [...key_info.amounts, ...key_info.durations];
+      amtsEl.innerHTML = merged.length
+        ? merged.map(v => `<div class="kv-item"><div class="kv-pip"></div>${this._esc(v)}</div>`).join('')
+        : '<span class="empty-state">No amounts or durations found</span>';
+    }
+
+    // ── Definitions tab ───────────────────────────────────────────────────────
+
+    _paintDefinitions(defs, notices) {
+      const defsEl = this._el['r-definitions'];
+      if (!defs.length) {
+        defsEl.innerHTML = '<p class="empty-state">No formal defined terms detected. (Formal definitions use "X" means Y format.)</p>';
+        return;
+      }
+      defsEl.innerHTML = defs.map(d => `
+        <div class="def-row">
+          <div class="def-term">${this._esc(d.term)}</div>
+          <div class="def-meaning">${this._esc(d.meaning)}</div>
+        </div>`).join('');
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    _esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  }
+
+  // ── Launch ───────────────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => new LexApp());
+</script>
+</body>
+</html>
